@@ -36,6 +36,7 @@ use axum::{Json, Router};
 use tower::ServiceExt as _;
 use tower_http::trace::TraceLayer;
 use tracing::{info, warn};
+use vllm_llm::{EngineTask, PoolingTask};
 
 use crate::middleware;
 use crate::routes::openai::utils::types::{ErrorDetail, ErrorResponse};
@@ -220,6 +221,11 @@ fn build_router_with_gates(state: Arc<AppState>, mut gates: RouteGates) -> Route
         for path in UNIMPLEMENTED_SCALE_OUT_ROUTES {
             router = router.route(path, post(disabled_scale_out));
         }
+    }
+
+    // Like Python, only for models that support the `embed` pooling task.
+    if (state.llm().info().supported_tasks).contains(&EngineTask::Pooling(PoolingTask::Embed)) {
+        router = router.route("/v1/embeddings", post(openai::embeddings));
     }
 
     // Process checkpoint lifecycle, which requires sleep mode.
